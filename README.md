@@ -45,7 +45,7 @@ Your saved servers, groups, and thumbnails live in `%APPDATA%\cool-vnc\data\` (W
 
 **Network scan**
 - "Scan" button TCP-probes the local /24 subnets on port 5900 in parallel
-- For every hit, runs an RFB handshake with a configurable default password and reports who let us in
+- For every hit, runs an RFB handshake, tries `DEFAULT_VNC_PASSWORD` if you set one, and reports who let us in
 - Successful auths auto-save with `groupId: undefined` so you can sort them yourself
 - For locked rows, type a new password into the **retry input** at the top of the modal and hit **Test** — every locked server is re-auth'd in parallel; matches flip to ✓ and are added to the "to save" list with that working password
 - Reverse-DNS hostnames stripped of `.local` / `.localdomain` suffixes
@@ -86,7 +86,7 @@ Your saved servers, groups, and thumbnails live in `%APPDATA%\cool-vnc\data\` (W
 │                                              │
 │  ┌────────────────────────────────────────┐  │
 │  │  Proxy server (imported in-process)    │  │
-│  │  - HTTP API on :6080                   │  │
+│  │  - HTTP API on 127.0.0.1:6080          │  │
 │  │  - WS proxy /<host>/<port>             │  │
 │  │  - Static UI serving (from dist/)      │  │
 │  └─────────────┬──────────────────────────┘  │
@@ -112,7 +112,7 @@ In development, Vite serves the UI on `:5174` and proxies `/api` to the standalo
 
 ## Remote control API
 
-The proxy exposes a small REST surface on `http://localhost:6080` for listing and driving sessions from outside the app. The action endpoints work by routing commands over a control WebSocket (`/api/control`) that the renderer opens; if the UI isn't running (or you turned the API off — see below) the action endpoints return `503`. The `GET` endpoint always works.
+The proxy exposes a small REST surface on `http://localhost:6080` for listing and driving sessions from outside the app. It only accepts connections from the same computer, and refuses requests made by other websites. The action endpoints work by routing commands over a control WebSocket (`/api/control`) that the renderer opens; if the UI isn't running (or you turned the API off — see below) the action endpoints return `503`. The `GET` endpoint always works.
 
 Toggle the renderer's control connection from the **gear menu → "Expose remote-control API"** checkbox (on by default). When off, the WS stays closed, `controlConnected` reads `false`, and the action endpoints return `503`.
 
@@ -152,7 +152,7 @@ npm run electron:dev # Vite + Electron window
 
 `npm run dev` opens `http://localhost:5174` in your browser. `npm run electron:dev` opens it in a native window.
 
-The default password used by the network scan is `REMOVED`. Override with the `DEFAULT_VNC_PASSWORD` env var:
+The network scan has no built-in password: type one into the scan window, or have the scan try one automatically with the `DEFAULT_VNC_PASSWORD` env var:
 
 ```bash
 DEFAULT_VNC_PASSWORD="hunter2" npm run dev

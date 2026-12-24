@@ -19,7 +19,7 @@ export default defineConfig({
     port: 5174,
     strictPort: true,
     proxy: {
-      "/api": "http://localhost:6080",
+      "/api": "http://127.0.0.1:6080",
     },
   },
 });

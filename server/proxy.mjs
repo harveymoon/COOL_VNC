@@ -6,10 +6,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { WebSocketServer } from "ws";
-import DES from "des.js";
+import desjs from "des.js";
 
+const { DES } = desjs;
 const PORT = Number(process.env.PROXY_PORT) || 6080;
-const DEFAULT_PASSWORD = process.env.DEFAULT_VNC_PASSWORD || "REMOVED";
+// Loopback only: this server hands out saved passwords and bridges to any
+// host/port, so it must never be reachable from another machine.
+const HOST = "127.0.0.1";
+// Optional password for the network scan to try. Never hard-code one here.
+const DEFAULT_PASSWORD = process.env.DEFAULT_VNC_PASSWORD || null;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.COOL_VNC_DATA_DIR
@@ -39,15 +44,45 @@ const STATIC_MIME = {
   ".map": "application/json",
 };
 
+// ── Request guard ───────────────────────────────────────────────────────────
+// Binding to loopback keeps other machines out, but any web page open in a
+// browser on this machine can still reach localhost. Only accept requests
+// addressed to localhost (blocks DNS rebinding) that come from our own UI or
+// from a non-browser client such as curl.
+
+const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1"]);
+const UI_PORTS = new Set([String(PORT), "5174", "4173"]); // app, vite dev, vite preview
+
+function isTrustedRequest(req) {
+  let host;
+  try {
+    host = new URL(`http://${req.headers.host}`);
+  } catch {
+    return false;
+  }
+  if (!LOCAL_HOSTNAMES.has(host.hostname)) return false;
+
+  const origin = req.headers.origin;
+  if (origin !== undefined) {
+    try {
+      const o = new URL(origin);
+      return o.protocol === "http:" && LOCAL_HOSTNAMES.has(o.hostname) && UI_PORTS.has(o.port);
+    } catch {
+      return false; // includes the opaque "null" origin
+    }
+  }
+
+  // Browsers omit Origin on plain GETs but still label where they came from.
+  const site = req.headers["sec-fetch-site"];
+  return site === undefined || site === "same-origin" || site === "none";
+}
+
 // ── HTTP server ─────────────────────────────────────────────────────────────
 
 const server = http.createServer(async (req, res) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-  if (req.method === "OPTIONS") {
-    res.writeHead(204);
-    res.end();
+  if (!isTrustedRequest(req)) {
+    res.writeHead(403);
+    res.end("forbidden");
     return;
   }
 
@@ -356,6 +391,10 @@ const wss = new WebSocketServer({
 });
 
 server.on("upgrade", (req, sock, head) => {
+  if (!isTrustedRequest(req)) {
+    sock.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+    return;
+  }
   wss.handleUpgrade(req, sock, head, (ws) => wss.emit("connection", ws, req));
 });
 
@@ -588,7 +627,7 @@ function vncDesKey(password) {
 
 function vncAuthResponse(password, challenge) {
   const key = vncDesKey(password);
-  const des = DES.create({ type: "encrypt", key });
+  const des = DES.create({ type: "encrypt", key, padding: false });
   const out = des.update(challenge).concat(des.final());
   return Buffer.from(out);
 }
@@ -642,6 +681,7 @@ function tryVncAuth(host, port, password, timeoutMs = 4000) {
             buf = buf.subarray(1 + count);
             if (types.includes(2)) {
               result.requiresAuth = true;
+              if (!password) return finish(null); // nothing to try
               sock.write(Buffer.from([2]));
               state = "challenge";
             } else if (types.includes(1)) {
@@ -673,8 +713,8 @@ function tryVncAuth(host, port, password, timeoutMs = 4000) {
 
 // ── Boot ───────────────────────────────────────────────────────────────────
 
-server.listen(PORT, () => {
-  console.log(`[cool-vnc proxy] http+ws listening on :${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`[cool-vnc proxy] http+ws listening on ${HOST}:${PORT}`);
   console.log(`[cool-vnc proxy] data file: ${SERVERS_FILE}`);
 });
 

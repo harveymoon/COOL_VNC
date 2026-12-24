@@ -132,13 +132,13 @@ export function showScanModal(existing: SavedServer[]): Promise<ScanModalResult>
         for (const row of rows) {
           const r = row.result;
           if (r.authOk && r.requiresAuth) {
-            row.workingPassword = defaultPassword;
+            row.workingPassword = defaultPassword ?? undefined;
             toAdd.set(`${r.host}:${r.port}`, {
               id: crypto.randomUUID(),
               name: r.name || r.host,
               host: r.host,
               port: r.port,
-              password: defaultPassword,
+              password: defaultPassword ?? undefined,
             });
           } else if (r.authOk && !r.requiresAuth) {
             toAdd.set(`${r.host}:${r.port}`, {
@@ -162,7 +162,7 @@ export function showScanModal(existing: SavedServer[]): Promise<ScanModalResult>
 function renderRow(
   parent: HTMLElement,
   result: ScanResult,
-  defaultPassword: string,
+  defaultPassword: string | null,
   toAdd: Map<string, SavedServer>,
 ): Row {
   const key = `${result.host}:${result.port}`;
@@ -187,7 +187,9 @@ function renderRow(
   } else if (result.requiresAuth) {
     icon = "🔒";
     cls = "warn";
-    note = "Password required — default didn't work";
+    note = defaultPassword
+      ? "Password required — default didn't work"
+      : "Password required — enter it above and press Test";
     included = false;
   } else if (result.error) {
     icon = "!";
@@ -232,7 +234,7 @@ function renderRow(
   row.setIncluded = (on: boolean, password?: string) => {
     if (on) {
       const existing = toAdd.get(key);
-      const pw = password ?? row.workingPassword ?? (result.authOk && result.requiresAuth ? defaultPassword : undefined);
+      const pw = password ?? row.workingPassword ?? (result.authOk && result.requiresAuth ? defaultPassword ?? undefined : undefined);
       if (!existing) {
         toAdd.set(key, {
           id: crypto.randomUUID(),

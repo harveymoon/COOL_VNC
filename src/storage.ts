@@ -98,7 +98,7 @@ export async function saveGroups(groups: ServerGroup[]): Promise<void> {
   }
 }
 
-export async function scanNetwork(): Promise<{ results: ScanResult[]; defaultPassword: string }> {
+export async function scanNetwork(): Promise<{ results: ScanResult[]; defaultPassword: string | null }> {
   const res = await fetch("/api/scan");
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return await res.json();

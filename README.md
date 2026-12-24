@@ -15,7 +15,7 @@ Grab the latest portable build from the [Releases page](https://github.com/harve
 | Windows x64 | `cool-vnc-win32-x64.zip` → unzip, run `cool-vnc.exe` |
 | macOS Apple Silicon | `cool-vnc-darwin-arm64.zip` → unzip, run `cool-vnc.app` |
 
-Mac builds are not code-signed — first launch needs **right-click → Open** to bypass Gatekeeper.
+Mac builds are not notarized by Apple, so the first launch is blocked. Try to open it once, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
 Your saved servers, groups, and thumbnails live in `%APPDATA%\cool-vnc\data\` (Windows) or `~/Library/Application Support/cool-vnc/data/` (macOS).
 

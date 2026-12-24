@@ -73,6 +73,17 @@ jobs:
         if: runner.os == 'macOS'
         run: npx electron-packager . cool-vnc --platform=darwin --arch=${{ matrix.arch }} --out=release --overwrite --asar --prune=true --icon=build/icon.icns --ignore='^/(release|data|\.git|\.github|src|build/icon\.iconset|electron/.+\.map)'
 
+      # Packaging changes the bundle and breaks Electron's own signature, which
+      # makes macOS call a downloaded copy "damaged" with no way to open it.
+      # An ad-hoc signature is free and restores the "Open Anyway" option.
+      # (Removing the warning altogether needs a paid Apple Developer ID.)
+      - name: Sign ad hoc (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          APP=release/cool-vnc-darwin-${{ matrix.arch }}/cool-vnc.app
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+
       - name: Zip (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
